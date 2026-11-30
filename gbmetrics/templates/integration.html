@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Integratsiya{% endblock %}
+{% block content %}
+<div class="topbar"><div><h1>Integratsiya: ilova va botni ulash</h1>
+  <div class="sub">To'liq qo'llanma: <code>docs/INTEGRATSIYA.md</code> · API: <a href="/docs">/docs</a></div></div></div>
+
+<div class="grid cols-3 mb">
+  <div class="card"><h2>1. Kalitlar</h2>
+    <table class="small">{% for k in keys %}<tr><td><b>{{ k.channel }}</b></td><td><code>{{ k.masked }}</code></td><td>{{ 'ishonchli' if k.channel in trusted else 'ochiq' }}</td></tr>
+    {% else %}<tr><td class="muted">Kalit yo'q! <code>.env</code> da <code>GBM_API_KEYS</code> ni to'ldiring.</td></tr>{% endfor %}</table>
+    <p class="muted small"><b>app</b> kaliti mobil ilovaga joylanadi — u ochiq hisoblanadi: daromad, Telegram ID va telefonni bog'lay olmaydi. <b>bot</b> va <b>backend</b> kalitlari faqat serverda saqlanadi.</p></div>
+  <div class="card"><h2>2. Telegram</h2>
+    <p>Bot: <b>@{{ bot_username }}</b></p>
+    <p>Xabar yuborish: {% if telegram_enabled %}<span class="badge good">yoqilgan</span>{% else %}<span class="badge warn">dry-run</span> <span class="small muted">(GBM_TELEGRAM_BOT_TOKEN yo'q)</span>{% endif %}</p>
+    <p class="muted small">GBMetrics sizning botingiz tokeni bilan mijozlarga xabar yuboradi. Bot o'zi alohida ishlayveradi — GBMetrics uning yangilanishlarini (updates) olmaydi, faqat middleware yuborgan eventlarni oladi.</p></div>
+  <div class="card"><h2>3. Manba havolasi (deep-link)</h2>
+    <p class="muted small">Har bir reklama uchun alohida havola — qaysi reklama ko'proq mijoz olib kelganini ko'rasiz.</p>
+    <div class="row"><input id="src" placeholder="instagram_dekabr" style="flex:1"><button class="small" onclick="mk()">Yaratish</button></div>
+    <pre id="srcout">https://t.me/{{ bot_username }}?start=src_instagram</pre>
+    <p class="muted small">Ilova/sayt uchun: <code>?utm_source=instagram</code> va eventga <code>properties.utm_source</code>.</p></div>
+</div>
+
+<div class="card mb">
+  <h2>Qanday ishlaydi</h2>
+  <pre>
+ Gymbos ilovasi ──(app kaliti)──┐
+                                 │   POST /api/v1/track | /batch | /identify
+ Telegram bot ───(bot kaliti)────┼──────────────▶  GBMetrics  ──▶ metrikalar, hisobotlar, tavsiyalar
+  (middleware)                   │                     │
+ Gymbos backend ─(backend kaliti)┘                     └──▶ Telegram Bot API (eslatma, kampaniya)
+  (check-in, to'lov, abonement)
+  </pre>
+  <p class="small">Har bir eventda <code>user</code> obyekti bo'ladi: <code>external_id</code> (ilova ID), <code>telegram_id</code>, <code>phone</code> yoki <code>anonymous_id</code>. GBMetrics ularni bitta mijozga birlashtiradi.</p>
+</div>
+
+<div class="grid cols-2 mb">
+  <div class="card"><h2>Event yuborish (har qanday til)</h2>
+<pre><code>curl -X POST {{ base_url }}/api/v1/track \
+  -H "X-Api-Key: BACKEND_KALIT" -H "Content-Type: application/json" \
+  -d '{
+    "event": "checkin",
+    "user": {"external_id": "12345"},
+    "properties": {"branch": "Chilonzor"}
+  }'</code></pre>
+    <p class="small muted">Ko'p eventni birdan: <code>POST /api/v1/batch</code> → <code>{"events": [...]}</code> (500 tagacha). Takrorlanmaslik uchun <code>event_id</code> bering.</p>
+  </div>
+  <div class="card" id="buttons"><h2>Tugmalarni kuzatish</h2>
+<pre><code>// Ilova (JS / React Native): sdk/js/gbmetrics.js
+gb.trackClick("Abonement sotib olish", "Narxlar");
+
+// Flutter: sdk/dart/gbmetrics.dart
+GBMetrics.instance.trackClick("Abonement sotib olish", screen: "Narxlar");
+
+# Bot (aiogram): sdk/telegram/aiogram_middleware.py
+# inline tugmalar avtomatik (callback_data), reply tugmalar:
+GBMetricsMiddleware(..., reply_buttons={"💪 Narxlar", "📍 Manzil"})</code></pre>
+    <p class="small muted">Natija: <a href="/reports/buttons">Tugmalar hisoboti</a> — necha marta, nechta odam, qaysi soatda.</p>
+  </div>
+</div>
+
+<div class="grid cols-2 mb">
+  <div class="card"><h2>Ilova ↔ Telegram bog'lash (3 usul)</h2>
+    <ol class="small">
+      <li><b>Deep-link (tavsiya etiladi).</b> Ilova backend'i <code>POST /api/v1/link-token {"external_id": "12345"}</code> chaqiradi → <code>https://t.me/{{ bot_username }}?start={{ link_prefix }}…</code> havola qaytadi. Foydalanuvchi bosadi, bot <code>/start {{ link_prefix }}…</code> oladi, middleware uni yuboradi — profillar birlashadi.</li>
+      <li><b>Telefon raqami.</b> Botda "📱 Raqamni yuborish" (request_contact) tugmasi. Ilovada ham shu raqam bo'lsa — birlashadi. Middleware faqat <i>o'z</i> kontaktini qabul qiladi (boshqa odamnikini emas).</li>
+      <li><b>Bot ichida login.</b> Bot foydalanuvchini o'zi aniqlasa, eventda <code>telegram_id</code> va <code>external_id</code> ni birga yuboring (faqat bot/backend kaliti bilan).</li>
+    </ol></div>
+  <div class="card"><h2>Bot uchun mijoz holati</h2>
+<pre><code>GET {{ base_url }}/api/v1/profile?telegram_id=123456
+X-Api-Key: BOT_KALIT
+
+→ {"stage": "active", "membership": {"plan": "Standart",
+   "end_date": "2026-12-29", "days_left": 29}, ...}</code></pre>
+    <p class="small muted">Bot "Mening abonementim" tugmasida shuni ko'rsatishi mumkin.</p></div>
+</div>
+
+<div class="card mb">
+  <h2>Eventlar katalogi (nomlash qoidasi)</h2>
+  <table class="small">
+    <tr><th>Event</th><th>Ma'nosi</th><th>Kim yuboradi</th><th>Xususiyatlar (properties)</th></tr>
+    {% for e in catalog %}<tr><td><code>{{ e.name }}</code></td><td>{{ e.label }}</td><td>{{ CHANNEL_LABELS[e.channel] }}</td><td class="muted">{{ e.props }}</td></tr>{% endfor %}
+  </table>
+  <p class="small muted">O'zingizning eventlaringizni ham yuborishingiz mumkin (lotin kichik harf, <code>snake_case</code>): ular avtomatik "Barcha harakatlar" hisobotida chiqadi.</p>
+</div>
+
+<div class="card">
+  <h2>Ma'lumotni boshqa joyga olish (BI, Excel, Google Sheets)</h2>
+<pre><code>curl -H "Authorization: Bearer $GBM_ADMIN_TOKEN" "{{ base_url }}/api/v1/admin/metrics/overview?days=30"
+curl -H "Authorization: Bearer $GBM_ADMIN_TOKEN" "{{ base_url }}/api/v1/admin/reports/buttons?days=7"
+curl -H "Authorization: Bearer $GBM_ADMIN_TOKEN" "{{ base_url }}/api/v1/admin/export/events.csv?days=30" -o events.csv</code></pre>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function mk() {
+  const v = (document.getElementById("src").value || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 58);
+  document.getElementById("srcout").textContent = "https://t.me/{{ bot_username }}?start=src_" + (v || "manba");
+}
+</script>
+{% endblock %}

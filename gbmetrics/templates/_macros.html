@@ -1,0 +1,46 @@
+{% macro range_picker(rng, qs, ranges) -%}
+<div class="ranges">
+  {% for d, lbl in ranges %}
+    <a href="{{ qs(days=d, **{'from': None, 'to': None, 'page': None}) }}" class="{{ 'on' if rng.days == d }}">{{ lbl }}</a>
+  {% endfor %}
+  <form method="get" class="row" style="margin-left:6px">
+    {% for k, v in request.query_params.items() if k not in ('from', 'to', 'days', 'page') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="date" name="from" value="{{ rng.start }}"> — <input type="date" name="to" value="{{ rng.end }}">
+    <button class="ghost small">OK</button>
+  </form>
+</div>
+{%- endmacro %}
+
+{% macro heatmap(heat, weekdays) -%}
+{% set mx = namespace(v=1) %}
+{% for row in heat %}{% for v in row %}{% if v > mx.v %}{% set mx.v = v %}{% endif %}{% endfor %}{% endfor %}
+<div class="table-wrap">
+<table class="heat">
+  <tr><th></th>{% for h in range(24) %}<th>{{ h }}</th>{% endfor %}</tr>
+  {% for row in heat %}
+  {% set wd = weekdays[loop.index0] %}
+  <tr><th>{{ wd }}</th>
+    {% for v in row %}<td title="{{ wd }}, {{ loop.index0 }}:00 — {{ v }} ta" style="background: color-mix(in srgb, var(--accent) {{ (v / mx.v * 100)|round|int }}%, var(--surface-2))"></td>{% endfor %}
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{%- endmacro %}
+
+{% macro pager(page, pages, qs) -%}
+{% if pages > 1 %}
+<div class="pager">
+  {% if page > 1 %}<a class="btn ghost small" href="{{ qs(page=page-1) }}">← Oldingi</a>{% endif %}
+  <span class="muted small">{{ page }} / {{ pages }}</span>
+  {% if page < pages %}<a class="btn ghost small" href="{{ qs(page=page+1) }}">Keyingi →</a>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro stage_badge(stage, label) -%}
+<span class="badge {{ {'active': 'good', 'at_risk': 'warn', 'churned': 'bad', 'trial': 'accent'}.get(stage, '') }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro props(p) -%}
+{% if p %}<span class="props">{% for k, v in p.items() %}{{ k }}={{ v }}{% if not loop.last %} · {% endif %}{% endfor %}</span>{% endif %}
+{%- endmacro %}

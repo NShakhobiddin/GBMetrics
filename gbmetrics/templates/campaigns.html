@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Kampaniyalar{% endblock %}
+{% block content %}
+{% set f = form or {} %}
+<div class="topbar">
+  <div><h1>Kampaniyalar</h1><div class="sub">Segmentga Telegram bot orqali xabar yuborish va natijani (konversiyani) o'lchash</div></div>
+</div>
+<div class="tabs">
+  <span class="muted small" style="align-self:center">Tayyor segmentlar:</span>
+  {% for key, p in presets.items() %}<a class="chip {{ 'on' if preset == key }}" href="?preset={{ key }}">{{ p.label }}</a>{% endfor %}
+</div>
+<div class="grid cols-2 mb">
+  <form method="post" action="/campaigns" class="card">
+    <h2>Yangi kampaniya</h2>
+    <div class="field"><label>Nomi</label><input name="name" value="{{ f.name or '' }}" placeholder="Dekabr: qaytish aksiyasi" style="width:100%"></div>
+    <div class="field"><label>Bosqichlar</label>
+      <div class="row">{% for s in STAGES %}<label class="row" style="color:var(--text)"><input type="checkbox" name="stages" value="{{ s }}" {{ 'checked' if s in (seg.stages or []) }}> {{ STAGE_LABELS[s] }}</label>{% endfor %}</div></div>
+    <div class="row">
+      <div class="field"><label>Kelmaganiga ≥ kun</label><input name="inactive_days_min" value="{{ seg.inactive_days_min or '' }}" style="width:110px"></div>
+      <div class="field"><label>Abonement tugashiga ≤ kun</label><input name="expires_within_days" value="{{ seg.expires_within_days if seg.expires_within_days is not none else '' }}" style="width:110px"></div>
+      <div class="field"><label>Tashriflar ≥</label><input name="min_visits" value="{{ seg.min_visits or '' }}" style="width:90px"></div>
+      <div class="field"><label>Xavf ≥</label><input name="min_risk" value="{{ seg.min_risk or '' }}" style="width:80px"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Teglar</label><input name="tags" value="{{ (seg.tags or [])|join(',') }}" style="width:140px"></div>
+      <div class="field"><label>Manba</label><input name="source" value="{{ seg.source or '' }}" style="width:120px"></div>
+      <div class="field"><label>Tarif</label><input name="plan" value="{{ seg.plan or '' }}" style="width:120px"></div>
+    </div>
+    <div class="field"><label>Xabar matni</label>
+      <textarea name="message" placeholder="Assalomu alaykum, {name}! ...">{{ f.message or '' }}</textarea>
+      <div class="muted small">O'zgaruvchilar: {name} {plan} {end_date} {days_left} {days_since_visit} {visits}</div></div>
+    <div class="row">
+      <div class="field"><label>Maqsad (konversiya) harakati</label>
+        <select name="goal_event">{% for e in events %}<option {{ 'selected' if e == (f.goal_event or 'checkin') }}>{{ e }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Necha kun ichida</label><input name="goal_days" type="number" value="{{ f.goal_days or 7 }}" style="width:80px"></div>
+    </div>
+    <div class="row">
+      <button name="action" value="preview" class="ghost">Segmentni ko'rish</button>
+      <button name="action" value="create">Kampaniya yaratish</button>
+    </div>
+  </form>
+  <div class="card">
+    <h2>Segment</h2>
+    {% if pv %}
+      <p>Telegram orqali yozish mumkin bo'lgan mijozlar: <b style="font-size:20px">{{ pv.count }}</b></p>
+      <table class="small">{% for c in pv.sample %}<tr><td><a href="/clients/{{ c.id }}">{{ c.display_name }}</a></td><td>{{ c.stage_label }}</td><td class="num">xavf {{ c.risk_score }}</td></tr>{% endfor %}</table>
+    {% else %}<p class="muted">Tayyor segmentni tanlang yoki shartlarni kiritib "Segmentni ko'rish"ni bosing.</p>{% endif %}
+    <div class="notice small" style="margin-top:12px">💡 Maslahat: bir mijozga haftasiga 1–2 tadan ortiq ommaviy xabar yubormang — botni bloklash ko'payadi. Har kampaniyaga maqsad qo'ying (masalan, 7 kun ichida <code>checkin</code>) va natijani solishtiring.</div>
+  </div>
+</div>
+<div class="card">
+  <h2>Kampaniyalar tarixi</h2>
+  <table>
+    <tr><th>Nomi</th><th>Holat</th><th class="num">Yuborildi</th><th class="num">Xato</th><th>Maqsad</th><th class="num">Konversiya</th><th>Sana</th></tr>
+    {% for c in rows %}{% set st = stats.get(c.id) %}
+    <tr><td><a href="/campaigns/{{ c.id }}">{{ c.name }}</a></td><td><span class="badge {{ 'good' if c.status == 'sent' else '' }}">{{ c.status }}</span></td>
+      <td class="num">{{ c.sent_count }}</td><td class="num">{{ c.failed_count }}</td><td class="small">{{ c.goal_event }} / {{ c.goal_days }} kun</td>
+      <td class="num">{% if st %}<b>{{ st.conversion }}%</b> ({{ st.converted }}){% else %}—{% endif %}</td><td class="small">{{ (c.sent_at or c.created_at)|fmt_dt }}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">Hali kampaniya yo'q</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

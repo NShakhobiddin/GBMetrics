@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}GBMetrics{% endblock %} · GBMetrics</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/chart.umd.js"></script>
+  <script src="/static/charts.js"></script>
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand"><span class="dot"></span> GBMetrics</div>
+    <nav class="nav">
+      <div class="group">Analitika</div>
+      <a href="/" class="{{ 'active' if path == '/' }}">Umumiy ko'rinish</a>
+      <a href="/reports" class="{{ 'active' if path == '/reports' or path.startswith('/reports/event') }}">Barcha harakatlar</a>
+      <a href="/reports/buttons" class="{{ 'active' if path == '/reports/buttons' }}">Tugmalar</a>
+      <a href="/activity" class="{{ 'active' if path == '/activity' }}">Faoliyat jurnali</a>
+      <div class="group">Mijozlar bilan ishlash</div>
+      <a href="/clients" class="{{ 'active' if path.startswith('/clients') }}">Mijozlar</a>
+      <a href="/recommendations" class="{{ 'active' if path.startswith('/recommendations') }}">Tavsiyalar {% if open_recs %}<span class="badge accent">{{ open_recs }}</span>{% endif %}</a>
+      <a href="/campaigns" class="{{ 'active' if path.startswith('/campaigns') }}">Kampaniyalar</a>
+      <a href="/tasks" class="{{ 'active' if path.startswith('/tasks') }}">Vazifalar</a>
+      <div class="group">Sozlash</div>
+      <a href="/integration" class="{{ 'active' if path.startswith('/integration') }}">Integratsiya</a>
+      <a href="/docs">API hujjatlari</a>
+      <a href="/logout">Chiqish ({{ admin }})</a>
+    </nav>
+  </aside>
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+# SDK testlari uchun (bot middleware)
+aiogram==3.34.0

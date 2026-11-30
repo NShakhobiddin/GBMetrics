@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, stage_badge with context %}
+{% block title %}Mijozlar{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><h1>Mijozlar</h1><div class="sub">{{ total|money }} ta mijoz · ilova, bot va zal ma'lumotlari birlashtirilgan</div></div>
+  <a class="btn ghost" href="/export/clients.csv">⬇ CSV eksport</a>
+</div>
+<div class="tabs">
+  <a class="chip {{ 'on' if not stage }}" href="{{ qs(stage=None, page=None) }}">Hammasi</a>
+  {% for s in STAGES %}<a class="chip {{ 'on' if stage == s }}" href="{{ qs(stage=s, page=None) }}">{{ STAGE_LABELS[s] }} · {{ counts[s] }}</a>{% endfor %}
+</div>
+<form method="get" class="filters card">
+  {% if stage %}<input type="hidden" name="stage" value="{{ stage }}">{% endif %}
+  <div style="flex:1; min-width:200px"><label>Qidirish (ism, telefon, @username, ilova ID)</label><input name="q" value="{{ q }}" style="width:100%"></div>
+  <div><label>Teg</label><input name="tag" value="{{ tag }}" placeholder="vip"></div>
+  <div><label>Manba</label><select name="source"><option value="">Hammasi</option>{% for s in sources %}<option {{ 'selected' if s == source }}>{{ s }}</option>{% endfor %}</select></div>
+  <div><label>Tartib</label><select name="sort">
+    {% for k, lbl in [('risk', 'Diqqat talab qiladi'), ('recent', 'Oxirgi faollik'), ('new', 'Yangilari'), ('revenue', 'Daromad'), ('visits', 'Tashriflar')] %}
+    <option value="{{ k }}" {{ 'selected' if sort == k }}>{{ lbl }}</option>{% endfor %}</select></div>
+  <button>Qidirish</button>
+</form>
+<div class="card">
+  <div class="table-wrap">
+  <table>
+    <tr><th>Mijoz</th><th>Bosqich</th><th class="num">Xavf</th><th>Tarif</th><th>Ulangan</th><th class="num">Tashrif</th><th>Oxirgi tashrif</th><th class="num">Daromad</th><th>Manba</th></tr>
+    {% for c in rows %}
+    <tr>
+      <td><a href="/clients/{{ c.id }}"><b>{{ c.display_name }}</b></a>
+        <div class="muted small">{{ c.phone or '' }} {% for t in c.tag_list %}<span class="badge">{{ t }}</span> {% endfor %}</div></td>
+      <td>{{ stage_badge(c.stage, c.stage_label) }}</td>
+      <td class="num"><span class="badge {{ 'bad' if c.risk_score >= 60 else ('warn' if c.risk_score >= 30 else '') }}">{{ c.risk_score }}</span></td>
+      <td>{{ c.plan or '—' }}</td>
+      <td class="small">{{ '📱' if c.external_id }}{{ ' ✈️' if c.telegram_id }}{{ ' ☎️' if c.phone }}{% if c.telegram_blocked %} <span class="badge bad">blok</span>{% endif %}</td>
+      <td class="num">{{ c.visits_total }}</td>
+      <td class="small">{{ c.last_visit_at|fmt_dt }}</td>
+      <td class="num">{{ c.revenue_total|money }}</td>
+      <td class="small">{{ c.source or '—' }}</td>
+    </tr>
+    {% else %}<tr><td colspan="9" class="empty">Mijoz topilmadi</td></tr>{% endfor %}
+  </table>
+  </div>
+  {{ pager(page, pages, qs) }}
+  <p class="muted small">📱 ilova akkaunti · ✈️ Telegram · ☎️ telefon. Xavf (0–100): kelmay qo'ygan kunlar, tashriflar kamayishi, abonement tugashi va bot bloki asosida.</p>
+</div>
+{% endblock %}

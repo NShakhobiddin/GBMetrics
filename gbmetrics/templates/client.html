@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, stage_badge, props with context %}
+{% block title %}{{ c.display_name }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><a href="/clients" class="small">← Mijozlar</a>
+    <h1>{{ c.display_name }} {{ stage_badge(c.stage, c.stage_label) }}</h1>
+    <div class="sub">Xavf: <b>{{ c.risk_score }}</b>/100 · birinchi marta {{ c.first_seen_at|fmt_dt }} · oxirgi faollik {{ c.last_seen_at|fmt_dt }}</div></div>
+  <div class="row">
+    <form method="post" action="/clients/{{ c.id }}/checkin" class="inline"><button class="ghost">+ Tashrif (check-in)</button></form>
+    <a class="btn ghost" href="/export/events.csv?client_id={{ c.id }}&days=730">⬇ Tarix CSV</a>
+  </div>
+</div>
+
+<div class="grid kpis">
+  <div class="card kpi"><div class="label">Abonement</div><div class="value" style="font-size:18px">{{ ms.plan if ms else 'Yo\'q' }}</div>
+    <div class="hint">{% if ms %}{{ ms.end_date|fmt_date }} gacha · {{ (ms.end_date - today).days }} kun qoldi{% else %}faol abonement yo'q{% endif %}</div></div>
+  <div class="card kpi"><div class="label">Tashriflar</div><div class="value">{{ c.visits_total }}</div><div class="hint">oxirgisi: {{ c.last_visit_at|fmt_dt }}</div></div>
+  <div class="card kpi"><div class="label">Jami daromad</div><div class="value">{{ c.revenue_total|money }}</div><div class="hint">so'm</div></div>
+  <div class="card kpi"><div class="label">Manba</div><div class="value" style="font-size:18px">{{ c.source or '—' }}</div><div class="hint">birinchi kelgan joyi</div></div>
+</div>
+
+<div class="grid cols-3 mb">
+  <div class="card">
+    <h2>Profil</h2>
+    <dl class="kv small mb">
+      <dt>Ilova ID</dt><dd>{{ c.external_id or '—' }}</dd>
+      <dt>Telegram</dt><dd>{% if c.telegram_id %}{{ c.telegram_id }}{% if c.telegram_username %} · <a href="https://t.me/{{ c.telegram_username }}" target="_blank" rel="noopener">@{{ c.telegram_username }}</a>{% endif %}{% if c.telegram_blocked %} <span class="badge bad">botni bloklagan</span>{% endif %}{% else %}ulanmagan{% endif %}</dd>
+      <dt>Telefon</dt><dd>{{ c.phone or '—' }}</dd>
+      <dt>Filial</dt><dd>{{ c.branch or '—' }}</dd>
+      <dt>Menejer</dt><dd>{{ c.manager or '—' }}</dd>
+      {% for k, v in (c.traits or {}).items() %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}
+    </dl>
+    <details>
+      <summary class="small">Tahrirlash</summary>
+      <form method="post" action="/clients/{{ c.id }}/edit" style="margin-top:10px">
+        <div class="field"><label>Ism</label><input name="first_name" value="{{ c.first_name or '' }}" style="width:100%"></div>
+        <div class="field"><label>Familiya</label><input name="last_name" value="{{ c.last_name or '' }}" style="width:100%"></div>
+        <div class="field"><label>Telefon</label><input name="phone" value="{{ c.phone or '' }}" style="width:100%"></div>
+        <div class="field"><label>Tug'ilgan sana</label><input type="date" name="birth_date" value="{{ c.birth_date or '' }}"></div>
+        <div class="field"><label>Teglar (vergul bilan)</label><input name="tags" value="{{ c.tag_list|join(', ') }}" style="width:100%"></div>
+        <div class="field"><label>Menejer</label><input name="manager" value="{{ c.manager or '' }}" style="width:100%"></div>
+        <button class="small">Saqlash</button>
+      </form>
+    </details>
+  </div>
+  <div class="card">
+    <h2>Telegram xabar yuborish</h2>
+    {% if c.telegram_id and not c.telegram_blocked %}
+    <form method="post" action="/clients/{{ c.id }}/message">
+      <textarea name="text" placeholder="Assalomu alaykum, {name}! ..."></textarea>
+      <p class="muted small">O'zgaruvchilar: {name} {plan} {end_date} {days_left} {days_since_visit} {visits}</p>
+      <button>Yuborish</button>
+    </form>
+    {% else %}
+      <p class="muted">Mijozga bot orqali yozib bo'lmaydi: {{ 'botni bloklagan' if c.telegram_blocked else 'Telegram ulanmagan' }}.</p>
+      {% if c.external_id %}<p class="small">Ilovada "Telegramni ulash" tugmasini chiqaring: backend <code>POST /api/v1/link-token</code> bilan havola oladi.</p>{% endif %}
+    {% endif %}
+    <h3 style="margin-top:14px">Yuborilgan xabarlar</h3>
+    <div class="list small">
+    {% for x in msgs %}<div><span class="badge {{ 'good' if x.status == 'sent' else ('warn' if x.status == 'dry_run' else 'bad') }}">{{ x.status }}</span> <span class="muted">{{ x.created_at|fmt_dt }} · {{ x.source }}</span><div>{{ x.text[:200] }}</div>{% if x.error %}<div class="muted">{{ x.error }}</div>{% endif %}</div>
+    {% else %}<div class="muted">Hali yo'q</div>{% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <h2>Abonementlar</h2>
+    <table class="small mb">
+      {% for x in c.memberships %}<tr><td>{{ x.plan }}</td><td>{{ x.start_date|fmt_date }} – {{ x.end_date|fmt_date }}</td><td class="num">{{ x.price|money }}</td><td>{% if x.status == 'cancelled' %}<span class="badge bad">bekor</span>{% elif x.end_date >= today %}<span class="badge good">faol</span>{% else %}<span class="badge">tugagan</span>{% endif %}</td></tr>
+      {% else %}<tr><td class="muted">Abonement yo'q</td></tr>{% endfor %}
+    </table>
+    <details><summary class="small">+ Abonement qo'shish (kassa)</summary>
+      <form method="post" action="/clients/{{ c.id }}/membership" class="row" style="margin-top:8px">
+        <input name="plan" placeholder="Tarif" required style="width:120px">
+        <input name="price" type="number" step="1000" placeholder="Narx" style="width:110px">
+        <input name="duration_days" type="number" value="30" style="width:70px"> kun
+        <button class="small">Qo'shish</button>
+      </form>
+    </details>
+    <h3 style="margin-top:14px">Nimalardan foydalanadi</h3>
+    <table class="small">{% for n, k in usage.items() %}<tr><td>{{ n|label }}</td><td class="num">{{ k }}</td></tr>{% endfor %}</table>
+  </div>
+</div>
+
+<div class="grid cols-2 mb">
+  <div class="card">
+    <h2>Tavsiyalar</h2>
+    <div class="list">
+    {% for r in recs %}<div class="small"><span class="badge {{ 'accent' if r.status == 'new' else '' }}">{{ r.status }}</span> <b>{{ r.title }}</b> <span class="muted">{{ r.created_at|fmt_dt }}</span></div>
+    {% else %}<div class="muted">Tavsiya yo'q</div>{% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <h2>Izohlar va vazifalar</h2>
+    <form method="post" action="/clients/{{ c.id }}/note" class="mb">
+      <textarea name="text" placeholder="Masalan: qo'ng'iroq qildim, keyingi haftadan kelaman dedi" style="min-height:60px"></textarea>
+      <button class="small">Izoh qo'shish</button>
+    </form>
+    <form method="post" action="/clients/{{ c.id }}/task" class="row mb">
+      <input name="title" placeholder="Vazifa: qo'ng'iroq qilish" required style="flex:1">
+      <input type="date" name="due_date"><input name="assignee" placeholder="Kimga" style="width:100px">
+      <button class="small ghost">+ Vazifa</button>
+    </form>
+    <div class="list small">
+      {% for t in tasks %}<div><form class="inline" method="post" action="/tasks/{{ t.id }}/done"><button class="small ghost">{{ '✅' if t.done else '⬜' }}</button></form> {{ t.title }} <span class="muted">{{ t.due_date|fmt_date }} {{ t.assignee or '' }}</span></div>{% endfor %}
+      {% for n in notes %}<div>📝 {{ n.text }} <span class="muted">— {{ n.author }}, {{ n.created_at|fmt_dt }}</span></div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Harakatlar tarixi (kim, qachon, nima qildi)</h2>
+  <table>
+    <tr><th>Vaqt</th><th>Harakat</th><th>Kanal</th><th>Tafsilotlar</th></tr>
+    {% for it in timeline['items'] %}
+    <tr><td class="small" style="white-space:nowrap">{{ it.time }}</td><td>{{ it.label }}</td><td>{{ it.channel_label }}</td>
+      <td>{{ props(it.properties) }}{% if it.revenue %} <span class="badge good">{{ it.revenue|money }} so'm</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4" class="empty">Harakat yo'q</td></tr>{% endfor %}
+  </table>
+  {{ pager(timeline.page, timeline.pages, qs) }}
+</div>
+{% endblock %}

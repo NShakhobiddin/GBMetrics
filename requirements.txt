@@ -1,0 +1,9 @@
+fastapi==0.165.0
+uvicorn==0.55.0
+SQLAlchemy==2.1.9
+Jinja2==3.1.6
+httpx==0.29.0
+python-multipart==0.0.34
+tzdata==2026.6
+# PostgreSQL ishlatsangiz:
+psycopg[binary]==3.3.9

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import range_picker, heatmap, props with context %}
+{% block title %}{{ d.label }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><a href="/reports{{ qs(channel=None) }}" class="small">← Barcha harakatlar</a>
+    <h1>{{ d.label }}</h1><div class="sub"><code>{{ d.name }}</code> · {{ range_label }}</div></div>
+  {{ range_picker(rng, qs, ranges) }}
+</div>
+<div class="grid kpis">
+  <div class="card kpi"><div class="label">Necha marta</div><div class="value">{{ d.total|money }}</div></div>
+  <div class="card kpi"><div class="label">Noyob odam</div><div class="value">{{ d.users|money }}</div></div>
+  <div class="card kpi"><div class="label">Eng faol soat</div><div class="value">{{ '%d:00'|format(d.peak_hour) if d.peak_hour is not none else '—' }}</div></div>
+  {% for ch, n in d.channels %}<div class="card kpi"><div class="label">{{ ch }}</div><div class="value">{{ n|money }}</div></div>{% endfor %}
+</div>
+{% if d.truncated %}<div class="notice">Juda ko'p ma'lumot: oxirgi 20 000 ta yozuv tahlil qilindi. Davrni qisqartiring.</div>{% endif %}
+<div class="grid cols-2 mb">
+  <div class="card"><h2>Kunma-kun</h2><div class="chart-box"><canvas id="ch-days"></canvas></div></div>
+  <div class="card"><h2>Kun soatlari bo'yicha</h2><div class="chart-box"><canvas id="ch-hours"></canvas></div></div>
+</div>
+<div class="card mb"><h2>Hafta kuni × soat</h2>{{ heatmap(d.heatmap, d.weekdays) }}</div>
+<div class="grid cols-2 mb">
+  <div class="card">
+    <h2>Bundan OLDIN nima qilishgan</h2><p class="muted small">30 daqiqa ichidagi oldingi harakat</p>
+    <table>{% for x in d.before %}<tr><td>{{ x.label }}</td><td class="num">{{ x.count }}</td><td class="num muted">{{ x.pct }}%</td></tr>{% else %}<tr><td class="empty">—</td></tr>{% endfor %}</table>
+  </div>
+  <div class="card">
+    <h2>Bundan KEYIN nima qilishgan</h2><p class="muted small">30 daqiqa ichidagi keyingi harakat ("chiqib ketdi" = boshqa harakat yo'q)</p>
+    <table>{% for x in d.after %}<tr><td>{{ x.label }}</td><td class="num">{{ x.count }}</td><td class="num muted">{{ x.pct }}%</td></tr>{% else %}<tr><td class="empty">—</td></tr>{% endfor %}</table>
+  </div>
+</div>
+<div class="grid cols-2 mb">
+  <div class="card">
+    <h2>Xususiyatlar kesimida</h2>
+    {% for p in d.properties %}
+      <h3 style="margin-top:12px"><code>{{ p.key }}</code> <span class="muted small">({{ p.distinct }} xil qiymat)</span></h3>
+      <table>{% for val, n in p.top %}<tr><td>{{ val }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</table>
+    {% else %}<div class="empty">Bu eventda xususiyat (properties) yo'q</div>{% endfor %}
+  </div>
+  <div class="card">
+    <h2>Eng ko'p bajarganlar</h2>
+    <table>{% for c in d.top_clients %}<tr><td><a href="/clients/{{ c.id }}">{{ c.name }}</a></td><td class="num">{{ c.count }}</td></tr>{% else %}<tr><td class="empty">—</td></tr>{% endfor %}</table>
+  </div>
+</div>
+<div class="card">
+  <div class="spread"><h2>Oxirgi yozuvlar</h2><a href="/activity{{ qs(name=d.name) }}" class="small">Faoliyat jurnalida ochish →</a></div>
+  <table>
+    <tr><th>Vaqt</th><th>Mijoz</th><th>Kanal</th><th>Xususiyatlar</th></tr>
+    {% for it in recent['items'] %}
+    <tr><td class="small">{{ it.time }}</td>
+      <td>{% if it.client_id %}<a href="/clients/{{ it.client_id }}">{{ it.client }}</a>{% else %}<span class="muted">{{ it.client }}</span>{% endif %}</td>
+      <td>{{ it.channel_label }}</td><td>{{ props(it.properties) }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+<script id="chart-data" type="application/json">{{ chart|safe }}</script>
+{% endblock %}
+{% block scripts %}
+<script>
+  const D = JSON.parse(document.getElementById("chart-data").textContent);
+  GBChart.line("ch-days", D.labels, [{ name: "Necha marta", values: D.values }, { name: "Noyob odam", values: D.unique }]);
+  GBChart.bars("ch-hours", [...Array(24).keys()].map(h => h + ":00"), [{ name: "Soni", values: D.hours }], { days: false });
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import range_picker, pager, props with context %}
+{% block title %}Faoliyat jurnali{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><h1>Faoliyat jurnali</h1><div class="sub">{{ range_label }} · kim, qachon, qayerda, nima qildi — {{ log.total|money }} ta yozuv</div></div>
+  {{ range_picker(rng, qs, ranges) }}
+</div>
+<form method="get" class="filters card">
+  {% for k in ('days', 'from', 'to') %}{% if request.query_params.get(k) %}<input type="hidden" name="{{ k }}" value="{{ request.query_params.get(k) }}">{% endif %}{% endfor %}
+  <div><label>Harakat</label>
+    <select name="name"><option value="">Hammasi</option>
+      {% for n in names %}<option value="{{ n }}" {{ 'selected' if n == name }}>{{ n|label }} ({{ n }})</option>{% endfor %}
+    </select></div>
+  <div><label>Kanal</label>
+    <select name="channel"><option value="">Hammasi</option>
+      {% for ch, lbl in CHANNEL_LABELS.items() %}<option value="{{ ch }}" {{ 'selected' if ch == channel }}>{{ lbl }}</option>{% endfor %}
+    </select></div>
+  <div style="flex:1; min-width:200px"><label>Qidirish (ism, telefon, @username, tugma nomi...)</label><input name="q" value="{{ q }}" style="width:100%"></div>
+  <button>Filtrlash</button>
+  <a class="btn ghost" href="/export/events.csv{{ qs(page=None) }}">⬇ CSV</a>
+</form>
+<div class="card">
+  <div class="table-wrap">
+  <table>
+    <tr><th>Vaqt</th><th>Mijoz</th><th>Harakat</th><th>Kanal</th><th>Tafsilotlar</th></tr>
+    {% for it in log['items'] %}
+    <tr>
+      <td class="small" style="white-space:nowrap">{{ it.time }}</td>
+      <td>{% if it.client_id %}<a href="/clients/{{ it.client_id }}">{{ it.client }}</a>{% else %}<span class="muted">{{ it.client }}</span>{% endif %}</td>
+      <td><a href="/reports/event/{{ it.name }}">{{ it.label }}</a></td>
+      <td>{{ it.channel_label }}</td>
+      <td>{{ props(it.properties) }}{% if it.revenue %} <span class="badge good">{{ it.revenue|money }} so'm</span>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="empty">Yozuv topilmadi</td></tr>{% endfor %}
+  </table>
+  </div>
+  {{ pager(log.page, log.pages, qs) }}
+</div>
+{% endblock %}

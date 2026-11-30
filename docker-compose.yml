@@ -1,0 +1,30 @@
+# Ishga tushirish:  cp .env.example .env  (to'ldiring)  &&  docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gbmetrics
+      POSTGRES_USER: gbm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-almashtiring}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gbm -d gbmetrics"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GBM_DATABASE_URL: postgresql+psycopg://gbm:${POSTGRES_PASSWORD:-almashtiring}@db:5432/gbmetrics
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

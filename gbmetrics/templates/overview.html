@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "_macros.html" import range_picker, heatmap with context %}
+{% block title %}Umumiy ko'rinish{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><h1>Umumiy ko'rinish</h1><div class="sub">{{ range_label }} · ilova + Telegram bot + zal</div></div>
+  {{ range_picker(rng, qs, ranges) }}
+</div>
+
+{% if urgent %}
+<div class="notice">⚡ <b>{{ urgent }}</b> ta shoshilinch mijoz tavsiyasi bor (kelmay qo'yganlar, abonementi tugayotganlar).
+  <a href="/recommendations">Ko'rish →</a></div>
+{% endif %}
+
+{% set e = d.engagement %}{% set r = d.revenue %}{% set v = d.visits %}{% set b = d.bot %}
+<div class="grid kpis">
+  <div class="card kpi"><div class="label">DAU (bugun)</div><div class="value">{{ e.dau }}</div><div class="hint">kunlik faol foydalanuvchi</div></div>
+  <div class="card kpi"><div class="label">WAU / MAU</div><div class="value">{{ e.wau }} / {{ e.mau }}</div><div class="hint">7 / 30 kunlik faol</div></div>
+  <div class="card kpi"><div class="label">Stickiness</div><div class="value">{{ e.stickiness }}%</div><div class="hint">o'rtacha DAU ÷ MAU</div></div>
+  <div class="card kpi"><div class="label">Yangi mijozlar</div><div class="value">{{ d.new_clients.total }}</div><div class="hint">tanlangan davrda</div></div>
+  <div class="card kpi"><div class="label">Faol a'zolar</div><div class="value">{{ r.active_members }}</div><div class="hint">amaldagi abonement</div></div>
+  <div class="card kpi"><div class="label">MRR</div><div class="value">{{ r.mrr|money }}</div><div class="hint">oylik takroriy daromad, so'm</div></div>
+  <div class="card kpi"><div class="label">Davr daromadi</div><div class="value">{{ r.total|money }}</div><div class="hint">{{ r.payers }} ta to'lovchi · ARPPU {{ r.arppu|money }}</div></div>
+  <div class="card kpi"><div class="label">Churn (30 kun)</div><div class="value">{{ r.churn.rate }}%</div><div class="hint">{{ r.churn.churned }} / {{ r.churn.renewed + r.churn.churned }} yangilamadi</div></div>
+  <div class="card kpi"><div class="label">LTV (taxminiy)</div><div class="value">{{ r.ltv|money if r.ltv else '—' }}</div><div class="hint">oylik daromad ÷ churn</div></div>
+  <div class="card kpi"><div class="label">Tashriflar</div><div class="value">{{ v.total }}</div><div class="hint">{{ v.per_member_week }} ta / a'zo / hafta</div></div>
+  <div class="card kpi"><div class="label">Bot foydalanuvchilari</div><div class="value">{{ b.users }}</div><div class="hint">{{ b.new_starts }} yangi /start · {{ b.blocked_pct }}% bloklagan</div></div>
+  <div class="card kpi"><div class="label">Bot ↔ ilova bog'langan</div><div class="value">{{ b.linked_pct }}%</div><div class="hint">{{ b.linked }} ta mijoz</div></div>
+</div>
+
+<div class="grid cols-2 mb">
+  <div class="card"><h2>Faol foydalanuvchilar (kunlik)</h2><div class="chart-box"><canvas id="ch-activity"></canvas></div></div>
+  <div class="card"><h2>Yangi mijozlar</h2><div class="chart-box"><canvas id="ch-new"></canvas></div></div>
+  <div class="card"><h2>Daromad (so'm)</h2><div class="chart-box"><canvas id="ch-revenue"></canvas></div></div>
+  <div class="card"><h2>Zalga tashriflar</h2><div class="chart-box"><canvas id="ch-visits"></canvas></div></div>
+</div>
+
+<div class="grid cols-2 mb">
+  <div class="card">
+    <div class="spread"><h2>Voronka (konversiya)</h2></div>
+    <form method="get" class="row mb">
+      <input type="hidden" name="days" value="{{ rng.days or 30 }}">
+      <input name="funnel" value="{{ funnel_steps }}" style="flex:1" title="Eventlar vergul bilan">
+      <button class="ghost small">Hisoblash</button>
+    </form>
+    {% for s in d.funnel %}
+      <div class="funnel-row">
+        <div><b>{{ s.step|label }}</b><div class="muted small">{{ s.step }}</div></div>
+        <div class="bar-bg"><div class="funnel-bar" style="width: {{ [s.pct, 1]|max }}%"></div></div>
+        <div class="num"><b>{{ s.count }}</b> · {{ s.pct }}%{% if not loop.first %}<div class="muted small">oldingidan {{ s.step_pct }}%</div>{% endif %}</div>
+      </div>
+    {% endfor %}
+    <p class="muted small">1-qadamni davr ichida bajarganlar keyingi qadamlarni (istalgan vaqtda, tartib bilan) bajarganmi. Bot va ilova bog'lanmasa, voronka uziladi.</p>
+  </div>
+  <div class="card">
+    <h2>Mijozlar bosqichlari</h2>
+    <div class="chart-box"><canvas id="ch-stages"></canvas></div>
+    <div class="row small" style="margin-top:8px">
+      {% for s in STAGES %}<a class="chip" href="/clients?stage={{ s }}">{{ STAGE_LABELS[s] }}: {{ d.stages[s] }}</a>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="grid cols-2 mb">
+  <div class="card">
+    <h2>Qachon kelishadi? (hafta kuni × soat)</h2>
+    {{ heatmap(v.heatmap, v.weekdays) }}
+    {% if v.peak_hour is not none %}<p class="muted small">Eng gavjum soat: <b>{{ v.peak_hour }}:00–{{ v.peak_hour + 1 }}:00</b></p>{% endif %}
+  </div>
+  <div class="card">
+    <div class="spread"><h2>Biznes tavsiyalari</h2><a href="/recommendations" class="small">Hammasi →</a></div>
+    <div class="list">
+    {% for rec in biz %}
+      <div class="card rec p{{ rec.priority }}"><b>{{ rec.title }}</b><div class="muted small">{{ rec.body }}</div></div>
+    {% else %}
+      <div class="empty">Hozircha muammo topilmadi. Tavsiyalar har 30 daqiqada yangilanadi.</div>
+    {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card mb">
+  <h2>Retention — yangi mijozlar necha foizi qaytib keladi (haftalik kogorta)</h2>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Hafta (boshlanishi)</th><th class="num">Mijozlar</th>{% for i in range(8) %}<th class="num">{{ i }}-hafta</th>{% endfor %}</tr>
+    {% for row in d.retention %}
+    <tr><td>{{ row.week }}</td><td class="num">{{ row.size }}</td>
+      {% for c in row.cells %}<td class="num" style="background: color-mix(in srgb, var(--good) {{ c or 0 }}%, transparent)">{{ c if c is not none else '' }}{{ '%' if c is not none }}</td>{% endfor %}
+      {% for _ in range(8 - row.cells|length) %}<td></td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+
+<div class="grid cols-3 mb">
+  <div class="card" style="grid-column: span 1">
+    <h2>Manbalar (qayerdan kelishdi)</h2>
+    <table>
+      <tr><th>Manba</th><th class="num">Mijoz</th><th class="num">A'zo</th><th class="num">Konv.</th></tr>
+      {% for s in d.sources[:10] %}
+      <tr><td><a href="/clients?source={{ s.source }}">{{ s.source }}</a></td><td class="num">{{ s.clients }}</td><td class="num">{{ s.members }}</td><td class="num">{{ s.conversion }}%</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">Ma'lumot yo'q</td></tr>{% endfor %}
+    </table>
+  </div>
+  <div class="card">
+    <h2>Telegram bot</h2>
+    <dl class="kv small mb">
+      <dt>Davrda faol</dt><dd>{{ b.active }}</dd>
+      <dt>Interaksiyalar</dt><dd>{{ b.interactions }}</dd>
+      <dt>Bloklaganlar</dt><dd>{{ b.blocked }} ({{ b.blocked_pct }}%)</dd>
+    </dl>
+    <h3>Eng ko'p bosilgan tugma/buyruqlar</h3>
+    <table>{% for name, n in b.top_commands %}<tr><td>{{ name }}</td><td class="num">{{ n }}</td></tr>{% else %}<tr><td class="empty">—</td></tr>{% endfor %}</table>
+  </div>
+  <div class="card">
+    <h2>Gymbos ilovasi</h2>
+    <dl class="kv small mb">
+      <dt>Ilova akkauntlari</dt><dd>{{ d.app.users }}</dd>
+      <dt>Davrda faol</dt><dd>{{ d.app.active }}</dd>
+      <dt>Ro'yxatdan o'tdi</dt><dd>{{ d.app.signups }}</dd>
+    </dl>
+    <h3>Eng ko'p ochilgan ekranlar</h3>
+    <table>{% for name, n in d.app.top_screens %}<tr><td>{{ name }}</td><td class="num">{{ n }}</td></tr>{% else %}<tr><td class="empty">—</td></tr>{% endfor %}</table>
+  </div>
+</div>
+<script id="chart-data" type="application/json">{{ chart|safe }}</script>
+{% endblock %}
+{% block scripts %}
+<script>
+  const D = JSON.parse(document.getElementById("chart-data").textContent);
+  GBChart.line("ch-activity", D.activity.labels, [
+    { name: "Jami", values: D.activity.total }, { name: "Ilova", values: D.activity.app }, { name: "Bot", values: D.activity.bot }]);
+  GBChart.bars("ch-new", D.new_clients.labels, [{ name: "Yangi", values: D.new_clients.values }]);
+  GBChart.bars("ch-revenue", D.revenue.labels, [{ name: "Daromad", values: D.revenue.values }]);
+  GBChart.bars("ch-visits", D.visits.labels, [{ name: "Tashrif", values: D.visits.values }]);
+  GBChart.doughnut("ch-stages", D.stages.labels, D.stages.values);
+</script>
+{% endblock %}

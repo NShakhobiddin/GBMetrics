@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import range_picker with context %}
+{% block title %}Tugmalar{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><h1>Tugmalar hisoboti</h1><div class="sub">{{ range_label }} · qaysi tugma necha marta bosilgan (ilova: <code>button_click</code>, bot: <code>bot_button</code>)</div></div>
+  {{ range_picker(rng, qs, ranges) }}
+</div>
+<div class="tabs">
+  <a class="chip {{ 'on' if not channel }}" href="{{ qs(channel=None) }}">Hammasi</a>
+  <a class="chip {{ 'on' if channel == 'app' }}" href="{{ qs(channel='app') }}">Ilova</a>
+  <a class="chip {{ 'on' if channel == 'bot' }}" href="{{ qs(channel='bot') }}">Telegram bot</a>
+  <a class="btn ghost small" style="margin-left:auto" href="/export/events.csv{{ qs(name='button_click' if channel == 'app' else ('bot_button' if channel == 'bot' else None)) }}">⬇ CSV</a>
+</div>
+<div class="card mb"><h2>Top-5 tugma kunma-kun</h2><div class="chart-box tall"><canvas id="ch-buttons"></canvas></div></div>
+<div class="card">
+  <h2>Jami bosishlar: {{ total|money }}</h2>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Tugma</th><th>Ekran / joy</th><th>Kanal</th><th class="num">Bosildi</th><th class="num">Noyob odam</th><th style="width:20%">Ulush</th><th class="num">Eng faol soat</th></tr>
+    {% for r in rows %}
+    <tr>
+      <td><b>{{ r.button }}</b></td><td>{{ r.screen }}</td><td>{{ r.channel_label }}</td>
+      <td class="num">{{ r.count|money }}</td><td class="num">{{ r.users }}</td>
+      <td><div class="bar-bg"><div class="bar" style="width: {{ r.share }}%"></div></div><span class="muted small">{{ r.share }}%</span></td>
+      <td class="num">{{ r.peak_hour }}:00</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="empty">Tugma bosishlari hali yo'q. Ilovada <code>trackClick("Tugma nomi", "Ekran")</code>, botda middleware ulang — <a href="/integration#buttons">qanday?</a></td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+<script id="chart-data" type="application/json">{{ chart|safe }}</script>
+{% endblock %}
+{% block scripts %}
+<script>
+  const D = JSON.parse(document.getElementById("chart-data").textContent);
+  GBChart.line("ch-buttons", D.labels, D.series);
+</script>
+{% endblock %}

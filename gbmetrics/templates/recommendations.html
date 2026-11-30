@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Tavsiyalar{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><h1>Tavsiyalar</h1><div class="sub">Tizim har 30 daqiqada mijozlar va metrikalarni tahlil qilib, nima qilish kerakligini aytadi</div></div>
+  <form method="post" action="/jobs/run" class="inline"><button class="ghost">↻ Hozir qayta hisoblash</button></form>
+</div>
+<div class="tabs">
+  {% for s, lbl in [('new', 'Yangi'), ('sent', 'Yuborilgan'), ('done', 'Bajarilgan'), ('dismissed', 'Rad etilgan'), ('expired', 'Eskirgan')] %}
+  <a class="chip {{ 'on' if status == s }}" href="?status={{ s }}">{{ lbl }}</a>{% endfor %}
+</div>
+{% if kinds %}
+<div class="tabs">
+  <a class="chip {{ 'on' if not kind }}" href="?status={{ status }}">Barcha turlar</a>
+  {% for k, n in kinds.items() %}<a class="chip {{ 'on' if kind == k }}" href="?status={{ status }}&kind={{ k }}">{{ KIND_LABELS.get(k, k) }} · {{ n }}</a>{% endfor %}
+</div>
+{% endif %}
+
+{% if biz %}
+<h2>Biznes bo'yicha</h2>
+<div class="grid cols-2 mb">
+  {% for r in biz %}
+  <div class="card rec p{{ r.priority }}">
+    <b>{{ r.title }}</b>
+    <p class="muted">{{ r.body }}</p>
+    {% if status == 'new' %}
+    <div class="row">
+      <form method="post" action="/recommendations/{{ r.id }}/status" class="inline"><input type="hidden" name="status" value="done"><button class="small">Bajarildi</button></form>
+      <form method="post" action="/recommendations/{{ r.id }}/status" class="inline"><input type="hidden" name="status" value="dismissed"><button class="small ghost">Rad etish</button></form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Mijozlar bo'yicha ({{ recs|length }})</h2>
+<div class="list">
+{% for r in recs %}
+  <div class="card rec p{{ r.priority }}">
+    <div class="spread">
+      <div><span class="badge">{{ KIND_LABELS.get(r.kind, r.kind) }}</span> <b><a href="/clients/{{ r.client_id }}">{{ r.title }}</a></b>
+        <div class="muted small">{{ r.body }}</div></div>
+      <span class="muted small">{{ r.created_at|fmt_dt }}</span>
+    </div>
+    {% if status == 'new' %}
+      {% if previews.get(r.id) %}
+      <form method="post" action="/recommendations/{{ r.id }}/send" style="margin-top:10px">
+        <textarea name="text" style="min-height:64px">{{ previews[r.id] }}</textarea>
+        <div class="row" style="margin-top:6px">
+          <button class="small">✈️ Telegram orqali yuborish</button>
+          <button class="small ghost" formaction="/recommendations/{{ r.id }}/task">📞 Vazifa (qo'ng'iroq)</button>
+          <button class="small ghost" formaction="/recommendations/{{ r.id }}/status" name="status" value="dismissed">Rad etish</button>
+        </div>
+      </form>
+      {% else %}
+      <div class="row" style="margin-top:10px">
+        <form method="post" action="/recommendations/{{ r.id }}/task" class="inline"><button class="small">📞 Vazifa yaratish</button></form>
+        <form method="post" action="/recommendations/{{ r.id }}/status" class="inline"><input type="hidden" name="status" value="done"><button class="small ghost">Bajarildi</button></form>
+        <form method="post" action="/recommendations/{{ r.id }}/status" class="inline"><input type="hidden" name="status" value="dismissed"><button class="small ghost">Rad etish</button></form>
+      </div>
+      {% endif %}
+    {% endif %}
+  </div>
+{% else %}
+  <div class="card empty">Bu holatda tavsiya yo'q.</div>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kirish · GBMetrics</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="login card">
+  <div class="brand"><span class="dot"></span> GBMetrics</div>
+  <p class="sub">Gymbos ilovasi va Telegram boti uchun metrika va CRM</p>
+  {% if error %}<div class="notice" style="color:var(--bad)">{{ error }}</div>{% endif %}
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="field"><label>Login</label><input name="username" autofocus required style="width:100%"></div>
+    <div class="field"><label>Parol</label><input name="password" type="password" required style="width:100%"></div>
+    <button style="width:100%">Kirish</button>
+  </form>
+</div>
+</body>
+</html>

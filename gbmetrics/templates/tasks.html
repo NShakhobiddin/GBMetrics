@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Vazifalar{% endblock %}
+{% block content %}
+<div class="topbar"><div><h1>Vazifalar</h1><div class="sub">Menejerlar uchun: qo'ng'iroqlar, uchrashuvlar, eslatmalar</div></div></div>
+<div class="tabs">
+  <a class="chip {{ 'on' if show == 'open' }}" href="?show=open">Ochiq</a>
+  <a class="chip {{ 'on' if show == 'done' }}" href="?show=done">Bajarilgan</a>
+</div>
+<div class="card">
+  <table>
+    <tr><th></th><th>Vazifa</th><th>Mijoz</th><th>Muddat</th><th>Kimga</th><th>Yaratdi</th></tr>
+    {% for t, c in rows %}
+    <tr>
+      <td><form class="inline" method="post" action="/tasks/{{ t.id }}/done"><button class="small ghost">{{ '✅' if t.done else '⬜' }}</button></form></td>
+      <td>{{ t.title }}</td>
+      <td>{% if c %}<a href="/clients/{{ c.id }}">{{ c.display_name }}</a> <span class="muted small">{{ c.phone or '' }}</span>{% endif %}</td>
+      <td>{% if t.due_date %}<span class="badge {{ 'bad' if t.due_date < today and not t.done else '' }}">{{ t.due_date|fmt_date }}</span>{% endif %}</td>
+      <td>{{ t.assignee or '—' }}</td><td class="muted small">{{ t.created_by }}</td>
+    </tr>
+    {% else %}<tr><td colspan="6" class="empty">Vazifa yo'q</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

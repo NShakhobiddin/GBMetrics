@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><a href="/campaigns" class="small">← Kampaniyalar</a><h1>{{ c.name }} <span class="badge">{{ c.status }}</span></h1>
+    <div class="sub">Maqsad: {{ c.goal_days }} kun ichida <code>{{ c.goal_event }}</code></div></div>
+  {% if c.status == 'draft' %}
+  <form method="post" action="/campaigns/{{ c.id }}/send" onsubmit="return confirm('{{ pv.count }} ta mijozga yuborilsinmi?')">
+    <button>✈️ {{ pv.count }} ta mijozga yuborish</button>
+  </form>
+  {% endif %}
+</div>
+{% if not telegram_enabled %}<div class="notice">⚠️ <code>GBM_TELEGRAM_BOT_TOKEN</code> sozlanmagan — xabarlar haqiqatda yuborilmaydi (dry-run), faqat jurnalga yoziladi.</div>{% endif %}
+{% if c.status == 'sending' %}<div class="notice">Yuborilmoqda… sahifani yangilang.</div>{% endif %}
+{% if stats %}
+<div class="grid kpis">
+  <div class="card kpi"><div class="label">Qabul qiluvchilar</div><div class="value">{{ stats.recipients }}</div></div>
+  <div class="card kpi"><div class="label">Yetkazildi</div><div class="value">{{ stats.delivered }}</div></div>
+  <div class="card kpi"><div class="label">Xato / blok</div><div class="value">{{ stats.failed }}</div></div>
+  <div class="card kpi"><div class="label">Konversiya</div><div class="value">{{ stats.conversion }}%</div><div class="hint">{{ stats.converted }} kishi maqsadni bajardi</div></div>
+</div>
+{% endif %}
+<div class="grid cols-2 mb">
+  <div class="card"><h2>Xabar (namuna)</h2><pre style="white-space:pre-wrap">{{ sample_text }}</pre>
+    <h3>Segment shartlari</h3><pre>{{ c.segment|tojson(indent=2) }}</pre></div>
+  <div class="card"><h2>Segment ({{ pv.count }})</h2>
+    <table class="small">{% for x in pv.sample %}<tr><td><a href="/clients/{{ x.id }}">{{ x.display_name }}</a></td><td>{{ x.stage_label }}</td></tr>{% endfor %}</table></div>
+</div>
+{% if msgs %}
+<div class="card"><h2>Yetkazish jurnali</h2>
+  <table class="small">{% for x in msgs %}<tr><td><a href="/clients/{{ x.client_id }}">#{{ x.client_id }}</a></td><td>{{ x.status }}</td><td class="muted">{{ x.error or '' }}</td><td>{{ x.created_at|fmt_dt }}</td></tr>{% endfor %}</table>
+</div>
+{% endif %}
+{% endblock %}
