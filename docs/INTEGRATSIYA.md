@@ -236,6 +236,10 @@ Brauzerda (Telegram'dan tashqarida) ochilganda `initData` bo'sh bo'ladi — even
 
 #### GYMbos (kachok.uz) — tayyor ulangan
 
+> **Eslatma:** GYMbos'da endi serversiz analitika ham bor — harakatlar Telegram Serverless bazasiga yoziladi va botdagi
+> `/admin` buyrug'i hisobotlar sahifasini ochadi (kachok.uz README → "Analitika va mijozlar bilan ishlash").
+> Quyidagi GBMetrics ulanishi **ixtiyoriy**: to'liq CRM (kampaniyalar, vazifalar, CSV, API) kerak bo'lganda yoqiladi.
+
 `kachok.uz` repozitoriyida (branch `claude/upbeat-cori-wixuvf`) ulash tayyor: Mini App va bot Telegram Serverless'da
 ishlagani uchun eventlar `tgcloud/endpoints/track.js` orqali **bot kaliti** bilan uzatiladi (`"channel": "app"` belgisi
 bilan — hisobotda "Ilova" bo'lib ko'rinadi), kalit esa CI orqali GitHub Secrets'dan bazaga yoziladi. Batafsil — o'sha
