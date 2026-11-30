@@ -4,7 +4,8 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from sqlalchemy import select
+from pydantic import BaseModel
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from .. import models as m
@@ -13,7 +14,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..identity import LINK_PREFIX, create_link_token, normalize_phone
 from ..ingest import create_membership, identify, process_event
-from ..schemas import BatchIn, EventIn, IdentifyIn, LinkTokenIn, MembershipIn
+from ..schemas import BatchIn, EventIn, IdentifyIn, LinkTokenIn, MembershipIn, UserRef
 from ..scoring import active_membership
 from ..telegram_webapp import InitDataError, WebAppData, verify_init_data
 from ..timeutil import local_today
@@ -49,10 +50,12 @@ def batch(data: BatchIn, channel: str = Depends(require_api_key), db: Session = 
           webapp: WebAppData | None = Depends(webapp_user)):
     accepted = duplicates = 0
     errors: list[dict] = []
+    # Server kaliti eventlarning haqiqiy kanalini ko'rsatishi mumkin (ishonch kalit bo'yicha qoladi)
+    label = data.channel if data.channel and channel != "app" else None
     for i, ev in enumerate(data.events):
         try:
             with db.begin_nested():
-                if process_event(db, ev, channel, webapp) is None:
+                if process_event(db, ev, channel, webapp, label=label) is None:
                     duplicates += 1
                 else:
                     accepted += 1
@@ -100,6 +103,32 @@ def add_membership_ep(data: MembershipIn, channel: str = Depends(require_api_key
     db.commit()
     return {"ok": True, "membership_id": ms.id, "start_date": ms.start_date.isoformat(),
             "end_date": ms.end_date.isoformat()}
+
+
+class ForgetIn(BaseModel):
+    user: UserRef
+
+
+@router.post("/forget", summary="Mijozning barcha ma'lumotini o'chirish (akkaunt o'chirilganda)")
+def forget(data: ForgetIn, channel: str = Depends(require_api_key), db: Session = Depends(get_db)):
+    require_server_key(channel)
+    u = data.user
+    q = None
+    if u.external_id:
+        q = select(m.Client).where(m.Client.external_id == u.external_id)
+    elif u.telegram_id:
+        q = select(m.Client).where(m.Client.telegram_id == u.telegram_id)
+    elif u.phone:
+        q = select(m.Client).where(m.Client.phone == normalize_phone(u.phone))
+    client = db.scalar(q) if q is not None else None
+    if client is None:
+        return {"ok": True, "deleted": False}
+    cid = client.id
+    for model in (m.Event, m.Membership, m.Note, m.Task, m.Recommendation, m.OutgoingMessage, m.LinkToken):
+        db.execute(delete(model).where(model.client_id == cid))
+    db.execute(delete(m.Client).where(m.Client.id == cid))
+    db.commit()
+    return {"ok": True, "deleted": True}
 
 
 @router.get("/profile", summary="Mijoz holati (bot shaxsiy javob berishi uchun)")

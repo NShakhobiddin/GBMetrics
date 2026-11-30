@@ -9,11 +9,11 @@ from sqlalchemy.orm import Session
 
 from . import models as m
 from .config import get_settings
-from .scoring import VISIT_EVENTS
+from .scoring import visit_events
 from .timeutil import local_date, local_today, to_utc_naive
 
 # Faollik sanalmaydigan eventlar (tizim tomonidan yoki salbiy)
-PASSIVE_EVENTS = ("bot_blocked", "membership_cancelled", "campaign_delivered", "crm_message_sent")
+PASSIVE_EVENTS = ("bot_blocked", "membership_cancelled", "campaign_delivered", "crm_message_sent", "bot_reminder_sent")
 DEFAULT_FUNNEL = ["bot_start", "signup", "trial_visit", "membership_purchased"]
 WEEKDAYS = ["Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"]
 
@@ -194,19 +194,19 @@ def membership_churn(db: Session, start: date, end: date, today: date, grace_day
 def visits(db: Session, start: date, end: date) -> dict:
     per_day = dict(db.execute(
         select(m.Event.day, func.count())
-        .where(m.Event.name.in_(VISIT_EVENTS), m.Event.day >= start, m.Event.day <= end)
+        .where(m.Event.name.in_(visit_events()), m.Event.day >= start, m.Event.day <= end)
         .group_by(m.Event.day)
     ).all())
     heat = [[0] * 24 for _ in range(7)]
     for dow, hour, cnt in db.execute(
         select(m.Event.dow, m.Event.hour, func.count())
-        .where(m.Event.name.in_(VISIT_EVENTS), m.Event.day >= start, m.Event.day <= end)
+        .where(m.Event.name.in_(visit_events()), m.Event.day >= start, m.Event.day <= end)
         .group_by(m.Event.dow, m.Event.hour)
     ):
         heat[dow][hour] = int(cnt)
     visitors = int(db.scalar(
         select(func.count(distinct(m.Event.client_id))).where(
-            m.Event.name.in_(VISIT_EVENTS), m.Event.day >= start, m.Event.day <= end
+            m.Event.name.in_(visit_events()), m.Event.day >= start, m.Event.day <= end
         )
     ) or 0)
     total = int(sum(per_day.values()))
@@ -283,7 +283,7 @@ def retention(db: Session, today: date, weeks: int = 8, visits_only: bool = Fals
         m.Event.client_id.in_(list(cohort_of)) if cohort_of else m.Event.id < 0,
         m.Event.day >= first_monday,
     )
-    q = q.where(m.Event.name.in_(VISIT_EVENTS)) if visits_only else _active_filter(q)
+    q = q.where(m.Event.name.in_(visit_events())) if visits_only else _active_filter(q)
     active_weeks: dict[int, set[int]] = defaultdict(set)
     for cid, day in db.execute(q):
         wk = (day - timedelta(days=day.weekday()) - cohort_of[cid]).days // 7

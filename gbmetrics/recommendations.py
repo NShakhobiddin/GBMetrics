@@ -19,7 +19,7 @@ from . import metrics
 from . import models as m
 from .config import get_settings
 from .models import utcnow
-from .scoring import active_membership, has_renewal, visit_counts
+from .scoring import active_membership, has_renewal, visit_counts, visit_events
 from .telegram import send_to_client
 from .timeutil import local_date, local_today
 
@@ -72,6 +72,22 @@ MESSAGES = {
     ),
 }
 
+# Bepul ilova rejimi (GBM_FREE_APP=1): abonement yo'q, "tashrif" = mashg'ulot
+MESSAGES_FREE = {
+    "inactive_member": (
+        "Assalomu alaykum, {name}! {days_since_visit} kundan beri mashg‘ulot yo‘q 💪 Bugungi rejangiz tayyor — "
+        "ilovani oching va birinchi setni boshlang. Qisqa mashg‘ulot ham hisobga kiradi!"
+    ),
+    "lead_followup": (
+        "Assalomu alaykum, {name}! Sizga moslangan haftalik reja tayyor 💪 Ilovani oching va birinchi "
+        "mashg‘ulotni boshlang — har setda vazn bo‘yicha maslahat beramiz."
+    ),
+    "frequency_drop": (
+        "{name}, so‘nggi ikki haftada mashg‘ulotlar kamaydi — hammasi joyidami? Agar vaqt kam bo‘lsa, "
+        "ilovada qisqaroq (30 daqiqalik) dasturga o‘tish mumkin."
+    ),
+}
+
 PREMIUM_WORDS = ("premium", "vip", "unlim", "gold", "personal")
 
 
@@ -105,6 +121,10 @@ def client_rules(db: Session, client: m.Client, today: date) -> list[Rec]:
         out.append(Rec(kind, f"{kind}:{cid}:{key}", title, body, prio, cid,
                        MESSAGES.get(kind) if with_msg and can_msg else None))
 
+    def add_free(kind: str, key: str, title: str, body: str, prio: int) -> None:
+        out.append(Rec(kind, f"{kind}:{cid}:{key}", title, body, prio, cid,
+                       MESSAGES_FREE.get(kind) if can_msg else None))
+
     if ms:
         inactive_days = dsv if dsv is not None else (today - ms.start_date).days
         if inactive_days >= s.at_risk_days:
@@ -133,6 +153,23 @@ def client_rules(db: Session, client: m.Client, today: date) -> list[Rec]:
         if 1 <= ago <= 30:
             add("winback", f"ms{last.id}", f"{name}: abonement {ago} kun oldin tugagan",
                 "Yangilamadi. Chegirma yoki bepul mashg'ulot bilan qaytarishga urinib ko'ring.", 1)
+    elif s.free_app:
+        # Bepul ilova: abonement yo'q, faollik mashg'ulotlar bo'yicha
+        first_seen = local_date(client.first_seen_at) or today
+        age = (today - first_seen).days
+        if client.visits_total == 0 and 1 <= age <= 14 and client.telegram_id:
+            add_free("lead_followup", "once", f"{name}: ilovaga kirdi, lekin hali mashg'ulot qilmadi",
+                     f"{age} kun oldin kelgan (manba: {client.source or 'nomaʼlum'}). Birinchi mashg'ulotga undang.", 2)
+        elif dsv is not None and s.at_risk_days <= dsv <= s.churn_days:
+            add_free("inactive_member", _week(today), f"{name} {dsv} kundan beri mashg'ulot qilmadi",
+                     "Oldin mashg'ulot qilardi, endi to'xtagan. Eslatma yuboring — birinchi 2 haftada to'xtaganlar "
+                     "odatda butunlay ketib qoladi.", 1)
+        elif dsv is not None and dsv < s.at_risk_days:
+            recent, prior = visit_counts(db, cid, today)
+            prior_per_14 = prior / 3
+            if prior_per_14 >= 3 and recent <= prior_per_14 * 0.5:
+                add_free("frequency_drop", _week(today), f"{name}: mashg'ulotlar {round(prior_per_14)} → {recent} (2 hafta)",
+                         "Oldin muntazam shug'ullanardi, endi ikki baravar kam.", 2)
     else:
         first_seen = local_date(client.first_seen_at) or today
         age = (today - first_seen).days
@@ -163,7 +200,7 @@ def _count_between(db: Session, client_id: int, start: date, end: date) -> int:
     from sqlalchemy import func
 
     return int(db.scalar(select(func.count()).where(
-        m.Event.client_id == client_id, m.Event.name.in_(("checkin", "trial_visit")),
+        m.Event.client_id == client_id, m.Event.name.in_(visit_events()),
         m.Event.day >= start, m.Event.day <= end)) or 0)
 
 

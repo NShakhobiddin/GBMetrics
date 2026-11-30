@@ -18,12 +18,12 @@ from .identity import (
 )
 from .models import utcnow
 from .schemas import EventIn, MembershipIn, UserRef
-from .scoring import VISIT_EVENTS, active_membership, refresh_client
+from .scoring import active_membership, refresh_client, visit_events
 from .telegram_webapp import WebAppData, source_from_start_param
 from .timeutil import local_today, to_local, to_utc_naive
 
 REVENUE_KEYS = ("revenue", "price", "amount")
-STAGE_EVENTS = set(VISIT_EVENTS) | {"membership_purchased", "membership_cancelled", "bot_blocked"}
+STAGE_EVENTS = {"membership_purchased", "membership_cancelled", "bot_blocked"}  # + visit_events()
 # Demo ma'lumot yuklashda tezlik uchun o'chiriladi (oxirida refresh_all chaqiriladi)
 REFRESH_ON_INGEST = True
 # Ilova (ochiq kalit) o'zgartira olmaydigan xususiyatlar
@@ -96,9 +96,12 @@ def _apply_webapp(user: UserRef, traits: dict, webapp: WebAppData) -> UserRef:
     return user
 
 
-def process_event(db: Session, ev: EventIn, channel: str, webapp: WebAppData | None = None) -> m.Event | None:
+def process_event(db: Session, ev: EventIn, channel: str, webapp: WebAppData | None = None,
+                  label: str | None = None) -> m.Event | None:
     """Bitta eventni saqlaydi. Takroriy `event_id` bo'lsa None qaytaradi.
 
+    `channel` — kalit kanali (ishonch shunga qarab), `label` — hisobotlarda ko'rinadigan kanal
+    (masalan, server orqali uzatilgan Mini App eventlari: channel="bot", label="app").
     `webapp` — Telegram Mini App'dan kelgan va imzosi tekshirilgan foydalanuvchi.
     """
     if ev.event_id and db.scalar(select(m.Event.id).where(m.Event.event_id == ev.event_id)):
@@ -152,7 +155,7 @@ def process_event(db: Session, ev: EventIn, channel: str, webapp: WebAppData | N
     event = m.Event(
         event_id=ev.event_id,
         name=ev.event,
-        channel=channel,
+        channel=label or channel,
         client_id=client.id if client else None,
         anonymous_id=user.anonymous_id,
         actor=actor_for(client.id if client else None, user.anonymous_id),
@@ -168,7 +171,7 @@ def process_event(db: Session, ev: EventIn, channel: str, webapp: WebAppData | N
 
     if client is not None:
         _side_effects(db, client, event, trusted)
-        if ev.event in STAGE_EVENTS and REFRESH_ON_INGEST:
+        if (ev.event in STAGE_EVENTS or ev.event in visit_events()) and REFRESH_ON_INGEST:
             refresh_client(db, client)
     db.flush()
     return event
@@ -176,7 +179,7 @@ def process_event(db: Session, ev: EventIn, channel: str, webapp: WebAppData | N
 
 def _side_effects(db: Session, client: m.Client, event: m.Event, trusted: bool) -> None:
     name, props = event.name, event.properties
-    if name in VISIT_EVENTS:
+    if name in visit_events():
         client.visits_total = (client.visits_total or 0) + 1
         if not client.last_visit_at or event.ts > client.last_visit_at:
             client.last_visit_at = event.ts

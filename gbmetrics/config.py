@@ -58,6 +58,10 @@ class Settings:
     expiring_days: int = 5
     # Mini App initData qancha vaqt amal qiladi (soat)
     webapp_max_age_hours: int = 24
+    # "Tashrif" deb hisoblanadigan eventlar (zal: checkin; ilova: workout_completed)
+    visit_events: list[str] = field(default_factory=lambda: ["checkin", "trial_visit"])
+    # Bepul ilova rejimi: abonement yo'q, faollik tashriflar (mashg'ulotlar) bo'yicha baholanadi
+    free_app: bool = False
     base_url: str = "http://localhost:8000"
 
     @property
@@ -90,5 +94,7 @@ def get_settings() -> Settings:
         churn_days=int(env("GBM_CHURN_DAYS", "45")),
         expiring_days=int(env("GBM_EXPIRING_DAYS", "5")),
         webapp_max_age_hours=int(env("GBM_WEBAPP_MAX_AGE_HOURS", "24")),
+        visit_events=_csv(env("GBM_VISIT_EVENTS", "checkin,trial_visit")) or ["checkin", "trial_visit"],
+        free_app=env("GBM_FREE_APP", "").strip().lower() in ("1", "true", "yes", "on"),
         base_url=env("GBM_BASE_URL", "http://localhost:8000").rstrip("/"),
     )

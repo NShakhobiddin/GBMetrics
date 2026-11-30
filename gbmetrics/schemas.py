@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -39,6 +39,11 @@ class EventIn(BaseModel):
 
 class BatchIn(BaseModel):
     events: list[EventIn] = Field(..., min_length=1, max_length=500)
+    channel: Literal["app", "bot", "backend"] | None = Field(
+        None,
+        description="Eventlar qaysi kanalda sodir bo'lgani (faqat bot/backend kaliti uchun). Masalan, "
+                    "Telegram Serverless endpointi Mini App eventlarini server kaliti bilan 'app' deb yuboradi.",
+    )
 
 
 class IdentifyIn(BaseModel):

@@ -80,11 +80,13 @@ def verify_init_data(init_data: str, bot_token: str, max_age_seconds: int = 24 *
 
 
 def source_from_start_param(param: str | None) -> str | None:
-    """`src_instagram` -> `instagram`; `site_hero` (gymbos.uz tugmalari) -> `site_hero`."""
+    """`src_instagram` -> `instagram`; `site_hero` (gymbos.uz tugmalari) -> `site_hero`; `f_KOD` -> `dost_taklifi`."""
     if not param:
         return None
     if param.startswith("src_"):
         return param[4:][:100] or None
     if param.startswith("site_"):
         return param[:100]
+    if param.startswith("f_"):  # do'st taklifi havolasi (t.me/bot?startapp=f_KOD)
+        return "dost_taklifi"
     return None

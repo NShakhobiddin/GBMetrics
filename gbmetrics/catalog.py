@@ -18,6 +18,13 @@ CATALOG: list[dict] = [
     {"name": "class_cancelled", "label": "Bronni bekor qildi", "channel": "app", "props": "class"},
     {"name": "push_opened", "label": "Push-xabarni ochdi", "channel": "app", "props": "campaign"},
     {"name": "referral_sent", "label": "Do'stini taklif qildi", "channel": "app", "props": "method"},
+    # --- GYMbos Mini App (kachok.uz) ---
+    {"name": "program_created", "label": "Dastur tuzdi", "channel": "app", "props": "goal, days, method"},
+    {"name": "food_logged", "label": "Ovqat yozdi", "channel": "app", "props": "kcal"},
+    {"name": "body_logged", "label": "Tana o'lchamini yozdi", "channel": "app", "props": ""},
+    {"name": "lesson_completed", "label": "Darsni tugatdi", "channel": "app", "props": "lesson"},
+    {"name": "goal_set", "label": "Maqsad qo'ydi", "channel": "app", "props": ""},
+    {"name": "account_registered", "label": "Akkaunt ochdi (bulut)", "channel": "app", "props": ""},
     # --- Telegram bot ---
     {"name": "bot_start", "label": "Botni ishga tushirdi (/start)", "channel": "bot", "props": "start_param"},
     {"name": "bot_command", "label": "Buyruq yubordi", "channel": "bot", "props": "command"},
@@ -26,6 +33,7 @@ CATALOG: list[dict] = [
     {"name": "bot_contact_shared", "label": "Telefon raqamini berdi", "channel": "bot", "props": ""},
     {"name": "bot_blocked", "label": "Botni blokladi", "channel": "bot", "props": ""},
     {"name": "bot_unblocked", "label": "Blokdan chiqardi", "channel": "bot", "props": ""},
+    {"name": "bot_reminder_sent", "label": "Bot eslatma yubordi", "channel": "bot", "props": "kind"},
     # --- Backend (zal tizimi, to'lovlar) ---
     {"name": "checkin", "label": "Zalga keldi (check-in)", "channel": "backend", "props": "branch, method"},
     {"name": "trial_visit", "label": "Sinov mashg'ulotiga keldi", "channel": "backend", "props": "branch"},

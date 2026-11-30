@@ -104,3 +104,15 @@ def test_identify_with_init_data(api, db, bot_token):
     assert r.json()["ok"]
     c = client_by(db, telegram_id=8008)
     assert c.gender == "m" and c.first_name == "Sardor"
+
+
+def test_forget_deletes_client_and_events(api, db):
+    track(api, "bot_start", {"telegram_id": 4242}, headers=BOT)
+    track(api, "workout_completed", {"telegram_id": 4242}, headers=BOT)
+    assert api.post("/api/v1/forget", headers=APP, json={"user": {"telegram_id": 4242}}).status_code == 403
+    r = api.post("/api/v1/forget", headers=BOT, json={"user": {"telegram_id": 4242}})
+    assert r.json() == {"ok": True, "deleted": True}
+    db.expire_all()
+    assert client_by(db, telegram_id=4242) is None
+    assert db.scalar(select(func.count()).select_from(m.Event)) == 0
+    assert api.post("/api/v1/forget", headers=BOT, json={"user": {"telegram_id": 4242}}).json()["deleted"] is False
