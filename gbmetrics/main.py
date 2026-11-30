@@ -41,7 +41,7 @@ def create_app(start_scheduler: bool = True) -> FastAPI:
     # Veb-ilova (brauzer) to'g'ridan-to'g'ri /api/v1/track ga yubora olishi uchun
     app.add_middleware(
         CORSMiddleware, allow_origins=["*"], allow_methods=["POST", "GET"],
-        allow_headers=["X-Api-Key", "Content-Type", "Authorization"],
+        allow_headers=["X-Api-Key", "Content-Type", "Authorization", "X-Telegram-Init-Data"],
     )
     app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
     app.include_router(ingest.router)

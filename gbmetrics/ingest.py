@@ -19,6 +19,7 @@ from .identity import (
 from .models import utcnow
 from .schemas import EventIn, MembershipIn, UserRef
 from .scoring import VISIT_EVENTS, active_membership, refresh_client
+from .telegram_webapp import WebAppData, source_from_start_param
 from .timeutil import local_today, to_local, to_utc_naive
 
 REVENUE_KEYS = ("revenue", "price", "amount")
@@ -26,7 +27,7 @@ STAGE_EVENTS = set(VISIT_EVENTS) | {"membership_purchased", "membership_cancelle
 # Demo ma'lumot yuklashda tezlik uchun o'chiriladi (oxirida refresh_all chaqiriladi)
 REFRESH_ON_INGEST = True
 # Ilova (ochiq kalit) o'zgartira olmaydigan xususiyatlar
-PUBLIC_BLOCKED_TRAITS = {"manager", "plan", "tags"}
+PUBLIC_BLOCKED_TRAITS = {"manager", "plan", "tags", "telegram_username"}
 
 
 def _event_time(ts: datetime | None) -> datetime:
@@ -84,8 +85,22 @@ def add_membership(
     return ms
 
 
-def process_event(db: Session, ev: EventIn, channel: str) -> m.Event | None:
-    """Bitta eventni saqlaydi. Takroriy `event_id` bo'lsa None qaytaradi."""
+def _apply_webapp(user: UserRef, traits: dict, webapp: WebAppData) -> UserRef:
+    """Mini App imzosi bilan tasdiqlangan Telegram foydalanuvchisini eventga qo'yadi."""
+    user = user.model_copy(update={"telegram_id": webapp.telegram_id,
+                                   "telegram_username": webapp.username or user.telegram_username})
+    for key, value in (("first_name", webapp.first_name), ("last_name", webapp.last_name),
+                       ("language", webapp.language)):
+        if value:
+            traits.setdefault(key, value)
+    return user
+
+
+def process_event(db: Session, ev: EventIn, channel: str, webapp: WebAppData | None = None) -> m.Event | None:
+    """Bitta eventni saqlaydi. Takroriy `event_id` bo'lsa None qaytaradi.
+
+    `webapp` — Telegram Mini App'dan kelgan va imzosi tekshirilgan foydalanuvchi.
+    """
     if ev.event_id and db.scalar(select(m.Event.id).where(m.Event.event_id == ev.event_id)):
         return None
 
@@ -95,21 +110,27 @@ def process_event(db: Session, ev: EventIn, channel: str) -> m.Event | None:
     traits = dict(ev.traits or {})
     if channel in PUBLIC_CHANNELS:
         traits = {k: v for k, v in traits.items() if k not in PUBLIC_BLOCKED_TRAITS}
+    user = ev.user
+    if webapp is not None:
+        user = _apply_webapp(user, traits, webapp)
+        if ev.event == "app_open" and webapp.start_param:
+            props.setdefault("start_param", webapp.start_param)
+        webapp_source = source_from_start_param(webapp.start_param)
+        if webapp_source:
+            traits.setdefault("source", webapp_source)
 
     client: m.Client | None = None
     start_param = str(props.get("start_param") or "")
-    if ev.event == "bot_start" and start_param.startswith(LINK_PREFIX) and ev.user.telegram_id and trusted:
+    if ev.event == "bot_start" and start_param.startswith(LINK_PREFIX) and user.telegram_id and trusted:
         # Ilova akkauntini Telegram'ga ulash: /start link_<token>
-        client = consume_link_token(db, start_param[len(LINK_PREFIX):], ev.user.telegram_id,
-                                    ev.user.telegram_username)
+        client = consume_link_token(db, start_param[len(LINK_PREFIX):], user.telegram_id,
+                                    user.telegram_username)
         props["linked"] = client is not None
     if client is None:
-        client = resolve_client(db, ev.user, channel=channel, seen_at=ts)
+        client = resolve_client(db, user, channel=channel, seen_at=ts, verified_telegram=webapp is not None)
 
-    # Manba (attribution): bot deep-link `src_<manba>` yoki utm_source
-    source = props.get("utm_source")
-    if start_param.startswith("src_"):
-        source = start_param[4:]
+    # Manba (attribution): deep-link `src_<manba>` / `site_<tugma>` yoki utm_source
+    source = source_from_start_param(start_param) or props.get("utm_source")
     if source:
         traits.setdefault("source", str(source))
 
@@ -133,8 +154,8 @@ def process_event(db: Session, ev: EventIn, channel: str) -> m.Event | None:
         name=ev.event,
         channel=channel,
         client_id=client.id if client else None,
-        anonymous_id=ev.user.anonymous_id,
-        actor=actor_for(client.id if client else None, ev.user.anonymous_id),
+        anonymous_id=user.anonymous_id,
+        actor=actor_for(client.id if client else None, user.anonymous_id),
         properties=props,
         revenue=revenue,
         currency=str(props.get("currency") or "UZS")[:8] if revenue is not None else None,
@@ -188,10 +209,14 @@ def _side_effects(db: Session, client: m.Client, event: m.Event, trusted: bool) 
                     ms.status = "cancelled"
 
 
-def identify(db: Session, user: UserRef, traits: dict, channel: str) -> m.Client | None:
+def identify(db: Session, user: UserRef, traits: dict, channel: str,
+             webapp: WebAppData | None = None) -> m.Client | None:
+    traits = dict(traits or {})
     if channel in PUBLIC_CHANNELS:
         traits = {k: v for k, v in traits.items() if k not in PUBLIC_BLOCKED_TRAITS}
-    client = resolve_client(db, user, channel=channel)
+    if webapp is not None:
+        user = _apply_webapp(user, traits, webapp)
+    client = resolve_client(db, user, channel=channel, verified_telegram=webapp is not None)
     if client is not None:
         apply_traits(client, traits)
         db.flush()

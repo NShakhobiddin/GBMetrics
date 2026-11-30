@@ -126,11 +126,16 @@ def resolve_client(
     channel: str,
     create: bool = True,
     seen_at: datetime | None = None,
+    verified_telegram: bool = False,
 ) -> m.Client | None:
-    """Identifikatorlar bo'yicha mijozni topadi, kerak bo'lsa yaratadi yoki birlashtiradi."""
+    """Identifikatorlar bo'yicha mijozni topadi, kerak bo'lsa yaratadi yoki birlashtiradi.
+
+    `verified_telegram=True` — Telegram ID Mini App imzosi (initData) bilan tasdiqlangan,
+    shuning uchun ochiq kanaldan kelgan bo'lsa ham ishoniladi.
+    """
     trusted_ids = channel not in PUBLIC_CHANNELS
     phone = normalize_phone(user.phone) if trusted_ids else None
-    telegram_id = user.telegram_id if trusted_ids else None
+    telegram_id = user.telegram_id if (trusted_ids or verified_telegram) else None
     external_id = user.external_id
 
     found: list[m.Client] = []
@@ -183,7 +188,7 @@ def resolve_client(
         client.telegram_id = telegram_id
     if phone and not client.phone and phone not in taken_phone:
         client.phone = phone
-    if user.telegram_username and trusted_ids:
+    if user.telegram_username and (trusted_ids or verified_telegram):
         client.telegram_username = user.telegram_username.lstrip("@")
     db.flush()
 

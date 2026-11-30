@@ -200,6 +200,39 @@ Har bir update kelganda yuqoridagi jadvaldagi eventni `POST /api/v1/batch` ga yu
 
 ## 5. Gymbos ilovasini ulash
 
+### 5.0. Telegram Mini App (GYMbos, @gym_bosbot) — eng oson yo'l
+
+GYMbos ilovasi Telegram ichida Mini App bo'lib ochiladi. Telegram har bir Mini App'ga
+`window.Telegram.WebApp.initData` beradi: foydalanuvchi ID'si va **bot tokeni bilan qilingan imzo**.
+GBMetrics shu imzoni tekshiradi, shuning uchun:
+
+* Telegram ID soxtalashtirib bo'lmaydi — ochiq `app` kaliti bilan ham ishonchli bog'lanadi;
+* Mini App va bot **avtomatik bitta mijoz** bo'ladi (deep-link yoki telefon kerak emas);
+* `t.me/gym_bosbot?startapp=site_hero` kabi havolalardagi parametr manba bo'lib yoziladi
+  (gymbos.uz saytidagi tugmalar allaqachon shunday) va `app_open` eventida `start_param` bo'lib turadi.
+
+Sozlash:
+
+1. GBMetrics `.env`: `GBM_TELEGRAM_BOT_TOKEN=<@gym_bosbot tokeni>` — imzo shu token bilan tekshiriladi.
+2. Mini App sahifasida (Telegram skriptidan keyin):
+
+```html
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script type="module">
+  import { GBMetrics } from "./gbmetrics.js";       // sdk/js/gbmetrics.js
+  export const gb = new GBMetrics({ baseUrl: "https://metrics.gymbos.uz", apiKey: "pk_app_..." });
+  // initData ni SDK o'zi topadi va har so'rovga X-Telegram-Init-Data sarlavhasi bilan qo'shadi
+  gb.screen("Bosh sahifa");
+  document.querySelector("#calc-btn").addEventListener("click", () =>
+    gb.trackClick("Kaloriya kalkulyatori", "Bosh sahifa"));
+</script>
+```
+
+3. Tekshirish: Mini App'ni oching → dashboard → Faoliyat jurnali: `app_open` (start_param bilan) va mijoz profilida ✈️ belgisi.
+
+Imzo noto'g'ri yoki eskirgan bo'lsa (`GBM_WEBAPP_MAX_AGE_HOURS`, standart 24 soat), server 401 qaytaradi.
+Brauzerda (Telegram'dan tashqarida) ochilganda `initData` bo'sh bo'ladi — eventlar oddiy anonim ilova eventlari bo'lib yoziladi.
+
 ### 5.1. Flutter
 
 `sdk/dart/gbmetrics.dart` ni loyihaga qo'shing, `pubspec.yaml` ga `http` va `shared_preferences`.

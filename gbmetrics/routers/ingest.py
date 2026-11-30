@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -15,27 +15,44 @@ from ..identity import LINK_PREFIX, create_link_token, normalize_phone
 from ..ingest import create_membership, identify, process_event
 from ..schemas import BatchIn, EventIn, IdentifyIn, LinkTokenIn, MembershipIn
 from ..scoring import active_membership
+from ..telegram_webapp import InitDataError, WebAppData, verify_init_data
 from ..timeutil import local_today
 
 log = logging.getLogger("gbmetrics.ingest")
 router = APIRouter(prefix="/api/v1", tags=["integratsiya"])
 
 
+def webapp_user(
+    init_data: str | None = Header(None, alias="X-Telegram-Init-Data",
+                                   description="Telegram Mini App: window.Telegram.WebApp.initData"),
+) -> WebAppData | None:
+    """Mini App'dan kelgan so'rov: Telegram imzosini tekshiradi va foydalanuvchini qaytaradi."""
+    if not init_data:
+        return None
+    s = get_settings()
+    try:
+        return verify_init_data(init_data, s.telegram_bot_token, s.webapp_max_age_hours * 3600)
+    except InitDataError as exc:
+        raise HTTPException(401, f"Telegram initData: {exc}") from exc
+
+
 @router.post("/track", summary="Bitta event yuborish")
-def track(ev: EventIn, channel: str = Depends(require_api_key), db: Session = Depends(get_db)):
-    event = process_event(db, ev, channel)
+def track(ev: EventIn, channel: str = Depends(require_api_key), db: Session = Depends(get_db),
+          webapp: WebAppData | None = Depends(webapp_user)):
+    event = process_event(db, ev, channel, webapp)
     db.commit()
     return {"ok": True, "duplicate": event is None, "client_id": event.client_id if event else None}
 
 
 @router.post("/batch", summary="Bir nechta eventni birdan yuborish (500 tagacha)")
-def batch(data: BatchIn, channel: str = Depends(require_api_key), db: Session = Depends(get_db)):
+def batch(data: BatchIn, channel: str = Depends(require_api_key), db: Session = Depends(get_db),
+          webapp: WebAppData | None = Depends(webapp_user)):
     accepted = duplicates = 0
     errors: list[dict] = []
     for i, ev in enumerate(data.events):
         try:
             with db.begin_nested():
-                if process_event(db, ev, channel) is None:
+                if process_event(db, ev, channel, webapp) is None:
                     duplicates += 1
                 else:
                     accepted += 1
@@ -47,8 +64,9 @@ def batch(data: BatchIn, channel: str = Depends(require_api_key), db: Session = 
 
 
 @router.post("/identify", summary="Mijoz ma'lumotlarini yangilash / identifikatorlarni bog'lash")
-def identify_ep(data: IdentifyIn, channel: str = Depends(require_api_key), db: Session = Depends(get_db)):
-    client = identify(db, data.user, data.traits, channel)
+def identify_ep(data: IdentifyIn, channel: str = Depends(require_api_key), db: Session = Depends(get_db),
+                webapp: WebAppData | None = Depends(webapp_user)):
+    client = identify(db, data.user, data.traits, channel, webapp)
     db.commit()
     return {"ok": client is not None, "client_id": client.id if client else None}
 

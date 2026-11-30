@@ -56,6 +56,8 @@ class Settings:
     at_risk_days: int = 10
     churn_days: int = 45
     expiring_days: int = 5
+    # Mini App initData qancha vaqt amal qiladi (soat)
+    webapp_max_age_hours: int = 24
     base_url: str = "http://localhost:8000"
 
     @property
@@ -87,5 +89,6 @@ def get_settings() -> Settings:
         at_risk_days=int(env("GBM_AT_RISK_DAYS", "10")),
         churn_days=int(env("GBM_CHURN_DAYS", "45")),
         expiring_days=int(env("GBM_EXPIRING_DAYS", "5")),
+        webapp_max_age_hours=int(env("GBM_WEBAPP_MAX_AGE_HOURS", "24")),
         base_url=env("GBM_BASE_URL", "http://localhost:8000").rstrip("/"),
     )

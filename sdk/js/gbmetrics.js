@@ -13,8 +13,15 @@
 //   gb.track("workout_completed", { type: "kuch", duration_min: 55 });
 //   gb.reset();                                             // logout
 //
-// Eslatma: ilova kaliti ochiq bo'lgani uchun telefon, Telegram ID, abonement va to'lovlar
-// ilovadan emas, Gymbos BACKEND serveridan yuborilishi kerak.
+// Eslatma: ilova kaliti ochiq bo'lgani uchun telefon, abonement va to'lovlar ilovadan emas,
+// Gymbos BACKEND serveridan yuborilishi kerak.
+//
+// Telegram Mini App (masalan, @gym_bosbot ichidagi GYMbos): SDK `window.Telegram.WebApp.initData`
+// ni o'zi topadi va har so'rovga `X-Telegram-Init-Data` sarlavhasi bilan qo'shadi. Server imzoni
+// bot tokeni bilan tekshiradi va Telegram ID'ni ishonchli bog'laydi — Mini App va bot avtomatik
+// bitta mijoz bo'ladi, `identify` shart emas. `startapp=site_hero` kabi parametr manba bo'lib yoziladi.
+// Telegram SDK skripti GBMetrics'dan OLDIN yuklangan bo'lsin:
+//   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 const ANON_KEY = "gbm_anonymous_id";
 const USER_KEY = "gbm_external_id";
@@ -42,7 +49,8 @@ function defaultStorage() {
 }
 
 export class GBMetrics {
-  constructor({ baseUrl, apiKey, storage, flushIntervalMs = 5000, batchSize = 50, debug = false, trackAppOpen = true }) {
+  constructor({ baseUrl, apiKey, storage, flushIntervalMs = 5000, batchSize = 50, debug = false, trackAppOpen = true,
+                telegramInitData }) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
     this.apiKey = apiKey;
     this.storage = storage || defaultStorage();
@@ -53,6 +61,8 @@ export class GBMetrics {
     this.externalId = null;
     this.anonymousId = null;
     this.superProps = {};
+    // Telegram Mini App ichida bo'lsa — imzolangan initData (bo'lmasa bo'sh qator)
+    this.initData = telegramInitData ?? (typeof window !== "undefined" && window.Telegram?.WebApp?.initData) ?? "";
     this.ready = this._init(trackAppOpen);
     this.timer = setInterval(() => this.flush(), flushIntervalMs);
     if (typeof window !== "undefined" && window.addEventListener) {
@@ -158,7 +168,11 @@ export class GBMetrics {
     try {
       const r = await fetch(this.baseUrl + path, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Api-Key": this.apiKey },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Api-Key": this.apiKey,
+          ...(this.initData ? { "X-Telegram-Init-Data": this.initData } : {}),
+        },
         body: JSON.stringify(body),
         keepalive,
       });
