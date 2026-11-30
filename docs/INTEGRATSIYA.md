@@ -118,6 +118,7 @@ Endpointlar:
 | `POST /api/v1/memberships` | Abonement qo'shish (backend) |
 | `POST /api/v1/link-token` | Ilova → Telegram ulash havolasi (backend) |
 | `GET /api/v1/profile` | Mijoz holati: bosqich, abonement, qolgan kun (bot/backend) |
+| `POST /api/v1/forget` | Mijozning barcha ma'lumotini o'chirish (akkaunt o'chirilganda; bot/backend) |
 
 Istalgan tildan (PHP, Go, Java, C#...) oddiy HTTP so'rov bilan yuborsa bo'ladi:
 
@@ -232,6 +233,28 @@ Sozlash:
 
 Imzo noto'g'ri yoki eskirgan bo'lsa (`GBM_WEBAPP_MAX_AGE_HOURS`, standart 24 soat), server 401 qaytaradi.
 Brauzerda (Telegram'dan tashqarida) ochilganda `initData` bo'sh bo'ladi — eventlar oddiy anonim ilova eventlari bo'lib yoziladi.
+
+#### GYMbos (kachok.uz) — tayyor ulangan
+
+`kachok.uz` repozitoriyida (branch `claude/upbeat-cori-wixuvf`) ulash tayyor: Mini App va bot Telegram Serverless'da
+ishlagani uchun eventlar `tgcloud/endpoints/track.js` orqali **bot kaliti** bilan uzatiladi (`"channel": "app"` belgisi
+bilan — hisobotda "Ilova" bo'lib ko'rinadi), kalit esa CI orqali GitHub Secrets'dan bazaga yoziladi. Batafsil — o'sha
+repodagi README, "GBMetrics" bo'limi. GBMetrics `.env` da GYMbos uchun:
+
+```ini
+GBM_TELEGRAM_BOT_TOKEN=<@gym_bosbot tokeni>
+GBM_TELEGRAM_BOT_USERNAME=gym_bosbot
+GBM_API_KEYS=bot:<uzun tasodifiy kalit>
+GBM_FREE_APP=1                       # abonement yo'q: faollik mashg'ulotlar bo'yicha
+GBM_VISIT_EVENTS=workout_completed   # "tashrif" = tugatilgan mashg'ulot
+```
+
+`GBM_FREE_APP=1` bo'lsa: mashg'ulot qilganlar — "Faol", 10+ kun qilmaganlar — "Xavf ostida" (eslatma tavsiyasi bilan),
+45+ kun — "Ketgan". Abonement/to'lov ulanganda (Payme/Click) `membership_purchased` backend'dan yuborilsa, odatdagi
+abonement mantiqi ham ishlaydi.
+
+Akkaunt o'chirilganda: `POST /api/v1/forget {"user": {"telegram_id": ...}}` (server kaliti) — mijozning GBMetrics'dagi
+barcha ma'lumoti o'chiriladi.
 
 ### 5.1. Flutter
 
